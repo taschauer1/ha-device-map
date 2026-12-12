@@ -1,0 +1,29 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Gerätelandkarte",
+        "description": "Zeigt, wie jedes Gerät angebunden ist: WLAN-Access-Point oder Switch-Port (UniFi), Bluetooth-Empfänger oder Homematic-Zentrale, mit Signalqualität und Raum. Gebaut aus dem, was Home Assistant schon hat; für Homematic die Sensoren „RSSI Gerät“ einschalten."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Bereits eingerichtet."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "map": {
+        "name": "Verbundene Geräte"
+      },
+      "weak": {
+        "name": "Schwaches Signal"
+      },
+      "offline": {
+        "name": "Nicht erreichbar"
+      },
+      "other_room": {
+        "name": "In anderem Raum am besten gehört"
+      }
+    }
+  }
+}

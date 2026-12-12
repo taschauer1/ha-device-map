@@ -1,0 +1,29 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Device map",
+        "description": "Shows how every device is connected: WLAN access point or switch port (UniFi), Bluetooth receiver, or Homematic central, with signal quality and room. Built from what Home Assistant already has; for Homematic, enable the \"RSSI device\" sensors."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Already configured."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "map": {
+        "name": "Connected devices"
+      },
+      "weak": {
+        "name": "Weak signal"
+      },
+      "offline": {
+        "name": "Not reachable"
+      },
+      "other_room": {
+        "name": "Heard best in another room"
+      }
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "domain": "device_map",
+  "name": "Device map",
+  "after_dependencies": ["unifi", "bluetooth", "homematicip_local"],
+  "codeowners": ["@taschauer1"],
+  "config_flow": true,
+  "dependencies": [],
+  "documentation": "https://github.com/taschauer1/ha-device-map",
+  "integration_type": "service",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/taschauer1/ha-device-map/issues",
+  "requirements": [],
+  "single_config_entry": true,
+  "version": "1.0.0"
+}
