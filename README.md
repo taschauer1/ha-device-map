@@ -32,8 +32,10 @@ hears it better - often a sign that the device or the receiver could stand bette
 
 ## Away is not always a problem
 
-A device counts as "not reachable" when a WLAN/LAN client has not been seen for 15 minutes, or when Home Assistant's
-Bluetooth history no longer has it. These devices are shown as resting instead (`ruht`), not as a problem:
+A device counts as "not reachable" when a WLAN/LAN client has not been seen for 15 minutes, or when a Bluetooth device
+has sent nothing for 2 hours. Sleeping Bluetooth sensors (BTHome, Shelly BLU) advertise only every few minutes or on a
+change; Home Assistant's Bluetooth history forgets them after 15 minutes while their entities stay available - so the
+last report of any of their entities counts, and receiver and RSSI are kept from their last advertisement. These devices are shown as resting instead (`ruht`), not as a problem:
 
 | `ruht` | When |
 |---|---|

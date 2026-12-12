@@ -30,6 +30,9 @@ BANDS = {"ng": "2,4 GHz", "na": "5 GHz", "6e": "6 GHz"}
 NODE_TYPES = {"udm": "gateway", "ugw": "gateway", "uxg": "gateway", "usw": "switch", "uap": "ap"}
 
 OFFLINE_AFTER = timedelta(minutes=15)
+# Bluetooth sensors that sleep (BTHome, Shelly BLU) send every few minutes or on a change; Home Assistant's Bluetooth
+# history forgets them after 15 minutes, their entities stay available. Away = nothing from them for this long.
+BLUETOOTH_AWAY_AFTER = timedelta(hours=2)
 
 
 def quality(kind: str, dbm: float | None) -> str | None:
@@ -188,6 +191,7 @@ def build(
     by_mac: dict[str, HaDevice],
     now: datetime,
     infra_areas: dict[str, str] | None = None,
+    bluetooth_seen: dict[str, datetime] | None = None,
 ) -> DeviceMap:
     nodes: list[Node] = []
     items: list[Item] = []
@@ -247,9 +251,11 @@ def build(
             # battery powered is normal for Bluetooth sensors and no reason to be away
             item = Item(name=ha.name, kind=BLUETOOTH, node=None, device_id=ha.device_id, area=ha.area,
                         resting=ha.resting if ha.resting != ASLEEP else None)
-            if not readings:
+            seen = (bluetooth_seen or {}).get(norm_mac(address))
+            item.last_seen = seen
+            if seen is None or now - seen > BLUETOOTH_AWAY_AFTER:
                 item.offline = True
-            else:
+            elif readings:
                 best = readings[0]
                 item.node = f"bt:{best.source}"
                 item.signal = best.rssi

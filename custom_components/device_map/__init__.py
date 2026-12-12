@@ -28,8 +28,10 @@ type DeviceMapConfigEntry = ConfigEntry[DataUpdateCoordinator[DeviceMap]]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: DeviceMapConfigEntry) -> bool:
+    memory: dict = {}  # last receivers and RSSI per Bluetooth device, see collect()
+
     async def update() -> DeviceMap:
-        return collect(hass)
+        return collect(hass, memory)
 
     coordinator: DataUpdateCoordinator[DeviceMap] = DataUpdateCoordinator(
         hass, _LOGGER, config_entry=entry, name=DOMAIN,

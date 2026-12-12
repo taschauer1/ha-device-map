@@ -87,12 +87,19 @@ def test_bluetooth_strongest_receiver_and_other_room():
         "AA:BB:CC:00:00:01": HaDevice("k1", "Klimasensor Wohnzimmer", "Wohnzimmer"),
         "AA:BB:CC:00:00:02": HaDevice("k2", "Klimasensor WC", "WC"),
         "AA:BB:CC:00:00:03": HaDevice("k3", "Taster Küche", "Küche"),
+        "AA:BB:CC:00:00:04": HaDevice("k4", "Fenster Bad", "Bad"),
+        "AA:BB:CC:00:00:05": HaDevice("k5", "Fenster Schlafzimmer", "Schlafzimmer"),
     }
     heard = [
         Heard("aa:bb:cc:00:00:01", "p1", -70), Heard("aa:bb:cc:00:00:01", "p2", -78),  # best in the hall
         Heard("aa:bb:cc:00:00:02", "p1", -92),
+        Heard("aa:bb:cc:00:00:04", "pi", -66),  # remembered from its last advertisement
+        Heard("aa:bb:cc:00:00:05", "pi", -60),
     ]
-    m = empty(receivers=receivers, heard=heard, bluetooth_devices=sensors)
+    seen = {"aa:bb:cc:00:00:01": NOW, "aa:bb:cc:00:00:02": NOW,
+            "aa:bb:cc:00:00:04": NOW - timedelta(minutes=40),  # sleeps, its entities reported 40 minutes ago
+            "aa:bb:cc:00:00:05": NOW - timedelta(hours=3)}  # nothing for three hours
+    m = empty(receivers=receivers, heard=heard, bluetooth_devices=sensors, bluetooth_seen=seen)
     wz = next(i for i in m.items if i.device_id == "k1")
     assert wz.node == "bt:p1" and wz.signal == -70 and wz.other_room
     assert [h["name"] for h in wz.heard_by] == ["Schalter Flur", "Schalter Wohnzimmer"]
@@ -100,7 +107,11 @@ def test_bluetooth_strongest_receiver_and_other_room():
     assert wc.quality == WEAK and not wc.other_room  # no receiver in the WC
     kueche = next(i for i in m.items if i.device_id == "k3")
     assert kueche.offline and kueche.node is None
-    assert {n.id: n.count for n in m.nodes} == {"bt:p1": 2, "bt:p2": 0, "bt:pi": 0}
+    bad = next(i for i in m.items if i.device_id == "k4")
+    assert not bad.offline and bad.node == "bt:pi" and bad.signal == -66
+    sz = next(i for i in m.items if i.device_id == "k5")
+    assert sz.offline and sz.last_seen == NOW - timedelta(hours=3)
+    assert {n.id: n.count for n in m.nodes} == {"bt:p1": 2, "bt:p2": 0, "bt:pi": 1}
 
 
 def test_homematic():

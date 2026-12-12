@@ -173,8 +173,9 @@ def _receiver_name(name: str) -> str:
 
 @callback
 def _bluetooth(
-    hass: HomeAssistant, devices: list[dr.DeviceEntry], areas: ar.AreaRegistry, resting: dict[str, str]
-) -> tuple[list[Receiver], list[Heard], dict[str, HaDevice]] | None:
+    hass: HomeAssistant, devices: list[dr.DeviceEntry], entities: er.EntityRegistry, areas: ar.AreaRegistry,
+    resting: dict[str, str], memory: dict[str, list[Heard]],
+) -> tuple[list[Receiver], list[Heard], dict[str, HaDevice], dict[str, datetime]] | None:
     if "bluetooth" not in hass.config.components:
         return None
     from homeassistant.components import bluetooth  # noqa: PLC0415
@@ -198,30 +199,49 @@ def _bluetooth(
 
     # devices with a Bluetooth address and no network address (those are on the network map), not the receivers
     tracked: dict[str, HaDevice] = {}
+    device_of: dict[str, str] = {}
     for address, device in by_bt.items():
         if address in sources or any(kind == dr.CONNECTION_NETWORK_MAC for kind, _ in device.connections):
             continue
         if device.disabled_by is not None:
             continue
         tracked[address] = _ha_device(device, areas, resting)
+        device_of[address] = device.id
     # Present as Home Assistant sees it: many sensors advertise only every few minutes or on a change, so the last
     # advertisement (with receiver and RSSI) comes from the manager's history; other receivers that heard it recently
     # are added from the scanners.
+    # A sleeping sensor drops out of the history but its entities keep reporting: the last report of any of its
+    # entities counts as seen, the receivers and RSSI of its last advertisement come from memory.
+    last_report: dict[str, datetime] = {}
+    for e in entities.entities.values():
+        if e.device_id and (state := hass.states.get(e.entity_id)) and state.state != STATE_UNAVAILABLE:
+            if (at := state.last_reported) and (e.device_id not in last_report or at > last_report[e.device_id]):
+                last_report[e.device_id] = at
+    now = dt_util.utcnow()
     heard: list[Heard] = []
+    seen_at: dict[str, datetime] = {}
     for address in tracked:
         upper = address.upper()
-        if not bluetooth.async_address_present(hass, upper, connectable=False):
-            continue
-        seen: set[str] = set()
-        info = bluetooth.async_last_service_info(hass, upper, connectable=False)
-        if info is not None:
-            heard.append(Heard(address, info.source, int(info.rssi)))
-            seen.add(info.source)
-        for found in bluetooth.async_scanner_devices_by_address(hass, upper, connectable=False):
-            if found.scanner.source not in seen:
-                heard.append(Heard(address, found.scanner.source, int(found.advertisement.rssi)))
-                seen.add(found.scanner.source)
-    return receivers, heard, tracked
+        if bluetooth.async_address_present(hass, upper, connectable=False):
+            fresh: list[Heard] = []
+            sources: set[str] = set()
+            info = bluetooth.async_last_service_info(hass, upper, connectable=False)
+            if info is not None:
+                fresh.append(Heard(address, info.source, int(info.rssi)))
+                sources.add(info.source)
+            for found in bluetooth.async_scanner_devices_by_address(hass, upper, connectable=False):
+                if found.scanner.source not in sources:
+                    fresh.append(Heard(address, found.scanner.source, int(found.advertisement.rssi)))
+                    sources.add(found.scanner.source)
+            if fresh:
+                memory[address] = fresh
+            heard.extend(fresh)
+            seen_at[address] = now
+        else:
+            heard.extend(memory.get(address, []))
+            if at := last_report.get(device_of[address]):
+                seen_at[address] = at
+    return receivers, heard, tracked, seen_at
 
 
 @callback
@@ -255,7 +275,8 @@ def _homematic(
 
 
 @callback
-def collect(hass: HomeAssistant) -> DeviceMap:
+def collect(hass: HomeAssistant, memory: dict[str, list[Heard]] | None = None) -> DeviceMap:
+    """The map now. memory keeps the last receivers and RSSI of each Bluetooth device between calls."""
     registry = dr.async_get(hass)
     devices = _all_devices(registry)
     entities = er.async_get(hass)
@@ -279,7 +300,7 @@ def collect(hass: HomeAssistant) -> DeviceMap:
             by_mac[mac] = _ha_device(d, areas, resting)
 
     unifi = _unifi(hass)
-    bt = _bluetooth(hass, devices, areas, resting)
+    bt = _bluetooth(hass, devices, entities, areas, resting, memory if memory is not None else {})
     hm = _homematic(hass, entities, registry, areas, resting)
     return build(
         net_devices=unifi[0] if unifi else None,
@@ -287,6 +308,7 @@ def collect(hass: HomeAssistant) -> DeviceMap:
         receivers=bt[0] if bt else None,
         heard=bt[1] if bt else None,
         bluetooth_devices=bt[2] if bt else {},
+        bluetooth_seen=bt[3] if bt else None,
         homematic=hm[0] if hm else None,
         homematic_central=hm[1] if hm else None,
         by_mac=by_mac,
